@@ -1,0 +1,174 @@
+[
+  {
+    "name": "exact-normalized-match",
+    "stage": "EXACT_MATCH",
+    "expectedMatch": true,
+    "expectedMatchedProductId": 101,
+    "incomingProduct": {
+      "Id": "incoming-exact-1",
+      "SellerName": "AlphaMart",
+      "Name": "Samsung Smart TV 55",
+      "Brand": "Samsung",
+      "Category": "Electronics"
+    },
+    "catalogProducts": [
+      {
+        "id": 101,
+        "name": "Samsung Smart TV 55\"",
+        "brand": "Samsung",
+        "category": "Electronics"
+      }
+    ]
+  },
+  {
+    "name": "heuristic-reordered-words",
+    "stage": "HEURISTIC_MATCH",
+    "expectedMatch": true,
+    "expectedMatchedProductId": 102,
+    "incomingProduct": {
+      "Id": "incoming-heuristic-1",
+      "SellerName": "BravoStore",
+      "Name": "55 inch Samsung QLED TV",
+      "Brand": "Samsung",
+      "Category": "Electronics"
+    },
+    "catalogProducts": [
+      {
+        "id": 102,
+        "name": "Samsung QLED TV 55 inch",
+        "brand": "Samsung",
+        "category": "Electronics"
+      }
+    ]
+  },
+  {
+    "name": "heuristic-missing-words",
+    "stage": "HEURISTIC_MATCH",
+    "expectedMatch": true,
+    "expectedMatchedProductId": 103,
+    "incomingProduct": {
+      "Id": "incoming-heuristic-2",
+      "SellerName": "BravoStore",
+      "Name": "MacBook Air M3",
+      "Brand": "Apple",
+      "Category": "Computers"
+    },
+    "catalogProducts": [
+      {
+        "id": 103,
+        "name": "Apple MacBook Air 13 inch M3",
+        "brand": "Apple",
+        "category": "Computers"
+      }
+    ]
+  },
+  {
+    "name": "heuristic-false-positive-trap",
+    "stage": "HEURISTIC_MATCH",
+    "expectedMatch": false,
+    "incomingProduct": {
+      "Id": "incoming-heuristic-3",
+      "SellerName": "BravoStore",
+      "Name": "iPhone 15 256GB",
+      "Brand": "Apple",
+      "Category": "Electronics"
+    },
+    "catalogProducts": [
+      {
+        "id": 104,
+        "name": "iPhone 15 128GB",
+        "brand": "Apple",
+        "category": "Electronics"
+      }
+    ]
+  },
+  {
+    "name": "llm-assisted-alias",
+    "stage": "LLM_ASSISTED_MATCH",
+    "expectedMatch": true,
+    "expectedMatchedProductId": 105,
+    "incomingProduct": {
+      "Id": "incoming-llm-1",
+      "SellerName": "GammaShop",
+      "Name": "WH1000XM5 Wireless",
+      "Brand": "Sony",
+      "Category": "Electronics"
+    },
+    "catalogProducts": [
+      {
+        "id": 105,
+        "name": "WH1000XM5",
+        "brand": "Sony",
+        "category": "Electronics"
+      }
+    ],
+    "llmAdjudication": {
+      "outcome": "MATCH_EXISTING",
+      "matchedProductId": 105,
+      "confidence": 0.93,
+      "rationale": "The model identifier and product family are the same despite the alias wording.",
+      "reasons": [
+        "SHARED_MODEL_IDENTIFIER"
+      ]
+    }
+  },
+  {
+    "name": "human-reviewed-accepted-match",
+    "stage": "HUMAN_REVIEWED_DECISION",
+    "expectedMatch": true,
+    "expectedMatchedProductId": 106,
+    "incomingProduct": {
+      "Id": "incoming-human-1",
+      "SellerName": "DeltaMarket",
+      "Name": "Coca Cola Zero Sugar 12 Pack",
+      "Brand": "Coca-Cola",
+      "Category": "Beverages"
+    },
+    "catalogProducts": [
+      {
+        "id": 106,
+        "name": "Coke Zero Sugar 12-pack",
+        "brand": "Coca-Cola",
+        "category": "Beverages"
+      }
+    ],
+    "reviewOutcome": "MATCH_ACCEPTED",
+    "matcherSettings": {
+      "autoMatchThreshold": 0.84,
+      "autoMatchMargin": 0.08,
+      "reviewThreshold": 0.45,
+      "llmEnabled": false,
+      "llmCandidateLimit": 3,
+      "llmMinimumConfidenceToAdopt": 0.72
+    }
+  },
+  {
+    "name": "human-reviewed-rejected-match",
+    "stage": "HUMAN_REVIEWED_DECISION",
+    "expectedMatch": false,
+    "incomingProduct": {
+      "Id": "incoming-human-2",
+      "SellerName": "DeltaMarket",
+      "Name": "Galaxy S23 Ultra",
+      "Brand": "Samsung",
+      "Category": "Electronics"
+    },
+    "catalogProducts": [
+      {
+        "id": 107,
+        "name": "Galaxy S23",
+        "brand": "Samsung",
+        "category": "Electronics"
+      }
+    ],
+    "reviewOutcome": "MATCH_REJECTED",
+    "matcherSettings": {
+      "autoMatchThreshold": 0.84,
+      "autoMatchMargin": 0.08,
+      "reviewThreshold": 0.45,
+      "llmEnabled": false,
+      "llmCandidateLimit": 3,
+      "llmMinimumConfidenceToAdopt": 0.72
+    }
+  }
+]
