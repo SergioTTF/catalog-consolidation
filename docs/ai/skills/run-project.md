@@ -11,6 +11,8 @@ Use this skill when the task is to run the project, verify the environment, or e
   `Copy-Item catalog.db catalog.local.db -Force`
 - Run the importer against the local copy:
   `mvn exec:java -Dexec.args="--db catalog.local.db --input ProductEntry.json"`
+- Run the importer with a custom exact-match key:
+  `mvn exec:java -Dexec.args="--db catalog.local.db --input ProductEntry.json --match-fields name,brand"`
 - List pending review rows:
   `mvn exec:java -Dexec.args="review list --db catalog.local.db"`
 - Approve a pending row against an existing product:

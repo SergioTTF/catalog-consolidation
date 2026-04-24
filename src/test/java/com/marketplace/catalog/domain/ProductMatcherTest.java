@@ -4,6 +4,7 @@ import com.marketplace.catalog.model.CatalogProduct;
 import com.marketplace.catalog.model.IncomingProduct;
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -152,5 +153,61 @@ class ProductMatcherTest {
         assertEquals(MatchDecisionType.CREATE_NEW, decision.type());
         assertTrue(decision.matchedProduct() == null);
         assertTrue(decision.reasons().contains(MatchReason.CONFLICTING_CAPACITY));
+    }
+
+    @Test
+    void exactMatchUsesOnlyTheSelectedFields() {
+        CatalogProduct catalogProduct = new CatalogProduct(10L, "Kitchen Mixer Pro", "Philips", "Home");
+        IncomingProduct incomingProduct = new IncomingProduct(
+                "incoming-5",
+                "MegaStore",
+                "Kitchen Mixer Pro",
+                "Acme",
+                "Home"
+        );
+
+        Map<NormalizedProductKey, CatalogProduct> index = productMatcher.indexByNormalizedKey(
+                List.of(catalogProduct),
+                EnumSet.of(MatchField.NAME)
+        );
+        MatchDecision decision = productMatcher.decideMatch(
+                incomingProduct,
+                index,
+                List.of(catalogProduct),
+                EnumSet.of(MatchField.NAME)
+        );
+
+        assertEquals(MatchDecisionType.AUTO_MATCH, decision.type());
+        assertTrue(decision.matchedProduct() != null);
+        assertEquals(catalogProduct.id(), decision.matchedProduct().id());
+        assertEquals(List.of(MatchReason.NORMALIZED_KEY_MATCH), decision.reasons());
+    }
+
+    @Test
+    void heuristicsStillRunAfterAnExactMissWithSelectedFields() {
+        CatalogProduct catalogProduct = new CatalogProduct(10L, "Samsung QLED TV 55 inch", "Samsung", "Electronics");
+        IncomingProduct incomingProduct = new IncomingProduct(
+                "incoming-6",
+                "MegaStore",
+                "55 inch Samsung QLED TV",
+                "Samsung",
+                "Electronics"
+        );
+
+        Map<NormalizedProductKey, CatalogProduct> index = productMatcher.indexByNormalizedKey(
+                List.of(catalogProduct),
+                EnumSet.of(MatchField.NAME)
+        );
+        MatchDecision decision = productMatcher.decideMatch(
+                incomingProduct,
+                index,
+                List.of(catalogProduct),
+                EnumSet.of(MatchField.NAME)
+        );
+
+        assertEquals(MatchDecisionType.AUTO_MATCH, decision.type());
+        assertTrue(decision.matchedProduct() != null);
+        assertEquals(catalogProduct.id(), decision.matchedProduct().id());
+        assertTrue(decision.reasons().contains(MatchReason.HEURISTIC_AUTO_MATCH));
     }
 }

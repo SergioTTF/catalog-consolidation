@@ -4,8 +4,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.marketplace.catalog.domain.MatchDecision;
 import com.marketplace.catalog.domain.MatchDecisionType;
-import com.marketplace.catalog.domain.ProductMatcher;
+import com.marketplace.catalog.domain.MatchField;
 import com.marketplace.catalog.domain.NormalizedProductKey;
+import com.marketplace.catalog.domain.ProductMatcher;
 import com.marketplace.catalog.model.CatalogProduct;
 import com.marketplace.catalog.model.IncomingProduct;
 import com.marketplace.catalog.model.ProductMatchReview;
@@ -21,9 +22,10 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public final class CatalogImportService {
 
@@ -44,8 +46,14 @@ public final class CatalogImportService {
     }
 
     public ImportReport importCatalog(Path databasePath, Path inputPath) throws IOException, SQLException {
+        return importCatalog(databasePath, inputPath, MatchField.defaultSelection());
+    }
+
+    public ImportReport importCatalog(Path databasePath, Path inputPath, Set<MatchField> matchFields)
+            throws IOException, SQLException {
         List<IncomingProduct> incomingProducts = readInput(inputPath);
         String jdbcUrl = "jdbc:sqlite:" + databasePath.toAbsolutePath();
+        Set<MatchField> normalizedMatchFields = MatchField.immutableCopy(matchFields);
 
         try (Connection connection = DriverManager.getConnection(jdbcUrl)) {
             boolean restoreAutoCommit = connection.getAutoCommit();
@@ -55,7 +63,7 @@ public final class CatalogImportService {
 
             try {
                 schemaMigrator.migrate(connection);
-                ImportResult result = importRows(connection, incomingProducts);
+                ImportResult result = importRows(connection, incomingProducts, normalizedMatchFields);
                 int pendingReviewRows = catalogRepository.loadPendingProductMatchReviews(connection).size();
                 List<String> notes = new ArrayList<>(result.notes());
                 if (pendingReviewRows > 0) {
@@ -257,9 +265,13 @@ public final class CatalogImportService {
         }
     }
 
-    private ImportResult importRows(Connection connection, List<IncomingProduct> incomingProducts) throws SQLException {
+    private ImportResult importRows(
+            Connection connection,
+            List<IncomingProduct> incomingProducts,
+            Set<MatchField> matchFields
+    ) throws SQLException {
         List<CatalogProduct> catalogProducts = catalogRepository.loadProducts(connection);
-        Map<NormalizedProductKey, CatalogProduct> index = new HashMap<>(productMatcher.indexByNormalizedKey(catalogProducts));
+        Map<NormalizedProductKey, CatalogProduct> index = new HashMap<>(productMatcher.indexByNormalizedKey(catalogProducts, matchFields));
         int insertedProducts = 0;
         int matchedProducts = 0;
         int reviewQueuedRows = 0;
@@ -291,7 +303,8 @@ public final class CatalogImportService {
                             connection,
                             review,
                             catalogProducts,
-                            index
+                            index,
+                            matchFields
                     );
                     if (resolvedProduct == null) {
                         skippedRows++;
@@ -317,7 +330,7 @@ public final class CatalogImportService {
                 continue;
             }
 
-            MatchDecision decision = productMatcher.decideMatch(incomingProduct, index, catalogProducts);
+            MatchDecision decision = productMatcher.decideMatch(incomingProduct, index, catalogProducts, matchFields);
             CatalogProduct resolvedProduct = null;
 
             if (decision.type() == MatchDecisionType.AUTO_MATCH) {
@@ -339,7 +352,7 @@ public final class CatalogImportService {
                 notes.add("Row " + rowNumber + " queued for manual review.");
             } else {
                 resolvedProduct = catalogRepository.insertProduct(connection, incomingProduct);
-                index.put(productMatcher.normalizedKey(resolvedProduct), resolvedProduct);
+                index.put(productMatcher.normalizedKey(resolvedProduct, matchFields), resolvedProduct);
                 catalogProducts.add(resolvedProduct);
                 insertedProducts++;
             }
@@ -372,7 +385,8 @@ public final class CatalogImportService {
             Connection connection,
             ProductMatchReview review,
             List<CatalogProduct> catalogProducts,
-            Map<NormalizedProductKey, CatalogProduct> index
+            Map<NormalizedProductKey, CatalogProduct> index,
+            Set<MatchField> matchFields
     ) throws SQLException {
         if (review.resolvedProductId() == null || review.resolvedProductId() <= 0L) {
             if (review.status() == ProductMatchReviewStatus.APPROVED_NEW_PRODUCT) {
@@ -385,7 +399,7 @@ public final class CatalogImportService {
                         resolvedProduct.id()
                 );
                 catalogProducts.add(resolvedProduct);
-                index.put(productMatcher.normalizedKey(resolvedProduct), resolvedProduct);
+                index.put(productMatcher.normalizedKey(resolvedProduct, matchFields), resolvedProduct);
                 return resolvedProduct;
             }
 
@@ -419,7 +433,7 @@ public final class CatalogImportService {
                         createdProduct.id()
                 );
                 catalogProducts.add(createdProduct);
-                index.put(productMatcher.normalizedKey(createdProduct), createdProduct);
+                index.put(productMatcher.normalizedKey(createdProduct, matchFields), createdProduct);
                 return createdProduct;
             }
 
@@ -437,7 +451,7 @@ public final class CatalogImportService {
         }
 
         if (review.status() == ProductMatchReviewStatus.APPROVED_NEW_PRODUCT) {
-            index.put(productMatcher.normalizedKey(resolvedProduct), resolvedProduct);
+            index.put(productMatcher.normalizedKey(resolvedProduct, matchFields), resolvedProduct);
             if (catalogProducts.stream().noneMatch(product -> product.id() == resolvedProduct.id())) {
                 catalogProducts.add(resolvedProduct);
             }

@@ -81,19 +81,34 @@ public final class ProductMatcher {
     }
 
     public Map<NormalizedProductKey, CatalogProduct> indexByNormalizedKey(Collection<CatalogProduct> products) {
+        return indexByNormalizedKey(products, MatchField.defaultSelection());
+    }
+
+    public Map<NormalizedProductKey, CatalogProduct> indexByNormalizedKey(
+            Collection<CatalogProduct> products,
+            Set<MatchField> matchFields
+    ) {
         Map<NormalizedProductKey, CatalogProduct> index = new HashMap<>();
         for (CatalogProduct product : products) {
-            index.putIfAbsent(productNormalizer.normalize(product), product);
+            index.putIfAbsent(productNormalizer.normalize(product, matchFields), product);
         }
         return index;
     }
 
     public NormalizedProductKey normalizedKey(IncomingProduct incomingProduct) {
-        return productNormalizer.normalize(incomingProduct);
+        return normalizedKey(incomingProduct, MatchField.defaultSelection());
+    }
+
+    public NormalizedProductKey normalizedKey(IncomingProduct incomingProduct, Set<MatchField> matchFields) {
+        return productNormalizer.normalize(incomingProduct, matchFields);
     }
 
     public NormalizedProductKey normalizedKey(CatalogProduct catalogProduct) {
-        return productNormalizer.normalize(catalogProduct);
+        return normalizedKey(catalogProduct, MatchField.defaultSelection());
+    }
+
+    public NormalizedProductKey normalizedKey(CatalogProduct catalogProduct, Set<MatchField> matchFields) {
+        return productNormalizer.normalize(catalogProduct, matchFields);
     }
 
     public MatchDecision decideMatch(
@@ -101,12 +116,28 @@ public final class ProductMatcher {
             Map<NormalizedProductKey, CatalogProduct> index,
             Collection<CatalogProduct> catalogProducts
     ) {
-        NormalizedProductKey key = normalizedKey(incomingProduct);
+        return decideMatch(incomingProduct, index, catalogProducts, MatchField.defaultSelection());
+    }
+
+    public MatchDecision decideMatch(
+            IncomingProduct incomingProduct,
+            Map<NormalizedProductKey, CatalogProduct> index,
+            Collection<CatalogProduct> catalogProducts,
+            Set<MatchField> matchFields
+    ) {
+        NormalizedProductKey key = normalizedKey(incomingProduct, matchFields);
         CatalogProduct exactMatch = index.get(key);
         if (exactMatch != null) {
             return MatchDecision.autoMatch(exactMatch, 1.0, List.of(MatchReason.NORMALIZED_KEY_MATCH));
         }
 
+        return decideHeuristicMatch(incomingProduct, catalogProducts);
+    }
+
+    private MatchDecision decideHeuristicMatch(
+            IncomingProduct incomingProduct,
+            Collection<CatalogProduct> catalogProducts
+    ) {
         ProductProfile incomingProfile = ProductProfile.from(incomingProduct, productNormalizer);
         List<ScoredCandidate> scoredCandidates = scoreCandidates(incomingProfile, catalogProducts);
 

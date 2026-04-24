@@ -48,7 +48,11 @@ public final class ImportCatalogCommand {
         validateFile(options.databasePath(), "--db");
         validateFile(options.inputPath(), "--input");
 
-        ImportReport report = importService.importCatalog(options.databasePath(), options.inputPath());
+        ImportReport report = importService.importCatalog(
+                options.databasePath(),
+                options.inputPath(),
+                options.matchFields()
+        );
         printReport(report);
         return 0;
     }
@@ -179,6 +183,7 @@ public final class ImportCatalogCommand {
         System.out.println("Usage:");
         System.out.println("  Copy-Item catalog.db catalog.local.db -Force");
         System.out.println("  mvn exec:java -Dexec.args=\"--db catalog.local.db --input ProductEntry.json\"");
+        System.out.println("  mvn exec:java -Dexec.args=\"--db catalog.local.db --input ProductEntry.json --match-fields name,brand\"");
         System.out.println("  mvn exec:java -Dexec.args=\"review list --db catalog.local.db\"");
         System.out.println("  mvn exec:java -Dexec.args=\"review approve-match --db catalog.local.db --seller MegaStore --external-id seller-2-product-1 --product-id 2\"");
         System.out.println("  mvn exec:java -Dexec.args=\"review approve-new-product --db catalog.local.db --seller MegaStore --external-id seller-2-product-1\"");

@@ -5,6 +5,7 @@ import com.marketplace.catalog.model.IncomingProduct;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public final class ProductNormalizer {
@@ -13,18 +14,28 @@ public final class ProductNormalizer {
     private static final Pattern MULTIPLE_SPACES = Pattern.compile("\\s+");
 
     public NormalizedProductKey normalize(IncomingProduct incomingProduct) {
+        return normalize(incomingProduct, MatchField.defaultSelection());
+    }
+
+    public NormalizedProductKey normalize(IncomingProduct incomingProduct, Set<MatchField> matchFields) {
+        Set<MatchField> normalizedFields = MatchField.immutableCopy(matchFields);
         return new NormalizedProductKey(
-                normalizeValue(incomingProduct.name()),
-                normalizeValue(incomingProduct.brand()),
-                normalizeValue(incomingProduct.category())
+                normalizedFields.contains(MatchField.NAME) ? normalizeValue(incomingProduct.name()) : "",
+                normalizedFields.contains(MatchField.BRAND) ? normalizeValue(incomingProduct.brand()) : "",
+                normalizedFields.contains(MatchField.CATEGORY) ? normalizeValue(incomingProduct.category()) : ""
         );
     }
 
     public NormalizedProductKey normalize(CatalogProduct catalogProduct) {
+        return normalize(catalogProduct, MatchField.defaultSelection());
+    }
+
+    public NormalizedProductKey normalize(CatalogProduct catalogProduct, Set<MatchField> matchFields) {
+        Set<MatchField> normalizedFields = MatchField.immutableCopy(matchFields);
         return new NormalizedProductKey(
-                normalizeValue(catalogProduct.name()),
-                normalizeValue(catalogProduct.brand()),
-                normalizeValue(catalogProduct.category())
+                normalizedFields.contains(MatchField.NAME) ? normalizeValue(catalogProduct.name()) : "",
+                normalizedFields.contains(MatchField.BRAND) ? normalizeValue(catalogProduct.brand()) : "",
+                normalizedFields.contains(MatchField.CATEGORY) ? normalizeValue(catalogProduct.category()) : ""
         );
     }
 
