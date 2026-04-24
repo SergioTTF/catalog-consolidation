@@ -48,18 +48,20 @@ High-level flow:
 3. Run the schema migration for `SellerProduct`.
 4. Load existing catalog products and build an in-memory normalized index.
 5. Validate each incoming row.
-6. Match by normalized `name + brand + category`.
+6. Match by a normalized exact key, defaulting to `name + brand + category`.
 7. Insert a new canonical product only when no match exists.
 8. Insert the seller link unless it already exists for the same seller and external id.
 9. Commit on success or roll back on failure.
 
 ## Matching Rule
 
-The v1 duplicate rule is normalized exact matching on:
+The default exact-match rule is normalized matching on:
 
 - `name`
 - `brand`
 - `category`
+
+You can narrow the exact-match key during import with `--match-fields`, using any non-empty subset of `name`, `brand`, and `category`. For example, `--match-fields name,brand` keeps the fast-path exact key on those two fields only. Heuristic scoring, review routing, and optional LLM adjudication remain unchanged after an exact-key miss.
 
 Normalization handles:
 
@@ -244,6 +246,13 @@ Run the importer against a copied database to preserve the original fixture:
 ```powershell
 Copy-Item catalog.db catalog.local.db -Force
 mvn exec:java -Dexec.args="--db catalog.local.db --input ProductEntry.json"
+```
+
+Run the importer with a custom exact-match key:
+
+```powershell
+Copy-Item catalog.db catalog.local.db -Force
+mvn exec:java -Dexec.args="--db catalog.local.db --input ProductEntry.json --match-fields name,brand"
 ```
 
 List pending manual-review rows:

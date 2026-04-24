@@ -197,10 +197,95 @@ class ImportCatalogCommandTest {
 
         assertTrue(output.contains("Copy-Item catalog.db catalog.local.db -Force"));
         assertTrue(output.contains("--db catalog.local.db --input ProductEntry.json"));
+        assertTrue(output.contains("--match-fields name,brand"));
         assertTrue(output.contains("review list --db catalog.local.db"));
         assertTrue(output.contains("review approve-match"));
         assertTrue(output.contains("review approve-new-product"));
         assertFalse(output.contains("--db catalog.db --input ProductEntry.json"));
+    }
+
+    @Test
+    void importsUsingSelectedExactMatchFields() throws Exception {
+        Path databaseFile = tempDir.resolve("match-fields-name-only.db");
+        Path inputFile = tempDir.resolve("match-fields-name-only-input.json");
+        Files.writeString(inputFile, """
+                [
+                  {
+                    "Id": "seller-1-product-1",
+                    "SellerName": "MegaStore",
+                    "Name": "Kitchen Mixer Pro",
+                    "Brand": "Acme",
+                    "Category": "Home"
+                  }
+                ]
+                """);
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.toAbsolutePath())) {
+            createProductTable(connection);
+            insertProduct(connection, "Kitchen Mixer Pro", "Philips", "Home");
+        }
+
+        ImportCatalogCommand command = new ImportCatalogCommand(createService());
+
+        String output = captureStdout(() -> {
+            int exitCode = command.run(new String[]{
+                    "--db", databaseFile.toString(),
+                    "--input", inputFile.toString(),
+                    "--match-fields", "name"
+            });
+            assertEquals(0, exitCode);
+        });
+
+        assertTrue(output.contains("Matched products: 1"));
+        assertTrue(output.contains("Inserted products: 0"));
+        assertTrue(output.contains("Queued review rows: 0"));
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.toAbsolutePath())) {
+            assertEquals(1L, countRows(connection, "Product"));
+            assertEquals(1L, countRows(connection, "SellerProduct"));
+        }
+    }
+
+    @Test
+    void heuristicsStillApplyWhenSelectedExactFieldsMiss() throws Exception {
+        Path databaseFile = tempDir.resolve("match-fields-heuristics.db");
+        Path inputFile = tempDir.resolve("match-fields-heuristics-input.json");
+        Files.writeString(inputFile, """
+                [
+                  {
+                    "Id": "seller-1-product-1",
+                    "SellerName": "MegaStore",
+                    "Name": "55 inch Samsung QLED TV",
+                    "Brand": "Samsung",
+                    "Category": "Electronics"
+                  }
+                ]
+                """);
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.toAbsolutePath())) {
+            createProductTable(connection);
+            insertProduct(connection, "Samsung QLED TV 55 inch", "Samsung", "Electronics");
+        }
+
+        ImportCatalogCommand command = new ImportCatalogCommand(createService());
+
+        String output = captureStdout(() -> {
+            int exitCode = command.run(new String[]{
+                    "--db", databaseFile.toString(),
+                    "--input", inputFile.toString(),
+                    "--match-fields", "name"
+            });
+            assertEquals(0, exitCode);
+        });
+
+        assertTrue(output.contains("Matched products: 1"));
+        assertTrue(output.contains("Inserted products: 0"));
+        assertTrue(output.contains("Queued review rows: 0"));
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.toAbsolutePath())) {
+            assertEquals(1L, countRows(connection, "Product"));
+            assertEquals(1L, countRows(connection, "SellerProduct"));
+        }
     }
 
     private CatalogImportService createService() {
